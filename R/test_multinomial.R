@@ -1,0 +1,50 @@
+#' Test multinomial goodness of fit
+#' @param data A data frame.
+#' @param outcome Categorical outcome column.
+#' @param p Expected probabilities, or `NULL` for equal probabilities.
+#' @param alpha Significance level.
+#' @param plot Logical; include a ggplot object.
+#' @param na.rm Logical; remove missing values.
+#' @return A `testflow` object with class `testflow_multinomial`. The object is
+#' a list containing the cleaned data, categorical descriptives, assumption
+#' checks, recommended goodness-of-fit test, primary chi-square result with null
+#' hypothesis, pairwise binomial checks, effect-size summary, optional
+#' `ggplot`, original call, and report text.
+#' @references
+#' Pearson, K. (1900). On the criterion that a given system of deviations from
+#' the probable in the case of a correlated system of variables is such that it
+#' can be reasonably supposed to have arisen from random sampling.
+#' \emph{Philosophical Magazine}, 50(302), 157-175.
+#' @export
+test_multinomial <- function(data, outcome, p = NULL, alpha = 0.05, plot = TRUE, na.rm = TRUE) {
+  outcome_nm <- rlang::as_name(rlang::ensym(outcome))
+  df <- drop_missing(data, outcome_nm, na.rm = na.rm)
+  counts <- as.numeric(table(df[[outcome_nm]]))
+  levels <- names(table(df[[outcome_nm]]))
+  warn_if(length(counts) < 2, "Multinomial goodness-of-fit requires at least two outcome categories.")
+  if (is.null(p)) {
+    warning("No expected probabilities supplied; using equal probabilities.", call. = FALSE)
+    p <- rep(1 / length(counts), length(counts))
+  }
+  expected <- sum(counts) * p
+  chisq <- suppressWarnings(stats::chisq.test(x = counts, p = p))
+  expected_ok <- all(expected >= 5)
+  pairwise <- purrr::map_dfr(seq_along(counts), function(i) {
+    bt <- stats::binom.test(counts[i], sum(counts), p = p[i])
+    tibble::tibble(level = levels[i], observed = counts[i], expected = expected[i], p = bt$p.value)
+  })
+  effect <- tibble::tibble(name = "Chi-square goodness-of-fit", estimate = unname(chisq$statistic), magnitude = NA_character_)
+  plt <- if (plot) {
+    pd <- tibble::tibble(level = levels, observed = counts, expected = expected) |>
+      tidyr::pivot_longer(c("observed", "expected"), names_to = "type", values_to = "n")
+    ggplot2::ggplot(pd, ggplot2::aes(x = .data$level, y = .data$n, fill = .data$type)) +
+      ggplot2::geom_col(position = "dodge") +
+      ggplot2::labs(title = "Multinomial workflow", subtitle = plot_subtitle("Chi-square goodness-of-fit", chisq), x = outcome_nm, y = "Count") +
+      ggplot2::theme_minimal()
+  } else NULL
+  h0 <- paste0("H0: the distribution of ", outcome_nm, " follows the expected probabilities.")
+  out <- new_testflow("multinomial", "one multinomial categorical variable", outcome_nm, data = df, descriptives = descriptives_categorical(df, outcome_nm), assumptions = assumption_checks(check_independence_note(), assumption_check("Expected category counts", ifelse(expected_ok, "acceptable", "warning"), ifelse(expected_ok, "Chi-square approximation is reasonable.", "Some expected counts are small; consider exact or simulation-based alternatives."), details = paste0("min expected = ", format(min(expected), digits = 3)))), recommended = list(test = "Chi-square goodness-of-fit", rationale = ifelse(expected_ok, "Expected counts are adequate.", "Expected counts are small; interpret the chi-square approximation with caution.")), primary_test = add_null_hypothesis(safe_tidy_htest(chisq, "Chi-square goodness-of-fit"), h0), alternative_tests = list(pairwise_binomial = pairwise), effect_size = effect, plot = plt, call = match.call(), subclass = "multinomial")
+  out$posthoc <- pairwise
+  out$interpretation <- make_report(out, alpha)
+  out
+}
