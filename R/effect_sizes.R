@@ -19,8 +19,15 @@ cohens_d_paired <- function(before, after) {
   tibble::tibble(name = "Cohen's dz", estimate = d, magnitude = magnitude_cohens_d(d))
 }
 
-eta_squared_aov <- function(aov_fit) {
-  tab <- stats::anova(aov_fit)
+eta_squared_aov <- function(aov_fit, tab = NULL) {
+  # `tab` lets callers pass a pre-computed Type II/III car::Anova() table so
+  # eta squared uses the same sums of squares as the reported test, instead
+  # of always recomputing Type I SS via stats::anova() regardless of the
+  # requested type. Type III tables carry a leading "(Intercept)" row, which
+  # is not a treatment effect and must be excluded from both the numerator
+  # and the eta-squared denominator.
+  if (is.null(tab)) tab <- stats::anova(aov_fit)
+  tab <- tab[rownames(tab) != "(Intercept)", , drop = FALSE]
   ss <- tab[["Sum Sq"]]
   eta <- ss[seq_len(length(ss) - 1)] / sum(ss, na.rm = TRUE)
   tibble::tibble(term = rownames(tab)[seq_along(eta)], name = "eta squared", estimate = eta, magnitude = magnitude_eta2(eta))
@@ -42,4 +49,19 @@ rank_biserial_two_groups <- function(data, outcome, group) {
   n1 <- sum(!is.na(x)); n2 <- sum(!is.na(y))
   r <- 1 - (2 * unname(wt$statistic)) / (n1 * n2)
   tibble::tibble(name = "Rank-biserial correlation", estimate = r, magnitude = magnitude_cramers_v(abs(r)))
+}
+
+r_squared_lm <- function(fit) {
+  g <- broom::glance(fit)
+  tibble::tibble(name = "R squared", estimate = g$r.squared, magnitude = magnitude_eta2(g$r.squared))
+}
+
+adjusted_r_squared_lm <- function(fit) {
+  g <- broom::glance(fit)
+  tibble::tibble(name = "Adjusted R squared", estimate = g$adj.r.squared, magnitude = magnitude_eta2(g$adj.r.squared))
+}
+
+mcfadden_r2_glm <- function(fit, null_fit) {
+  r2 <- 1 - as.numeric(stats::logLik(fit)) / as.numeric(stats::logLik(null_fit))
+  tibble::tibble(name = "McFadden's pseudo R squared", estimate = r2, magnitude = magnitude_eta2(r2))
 }

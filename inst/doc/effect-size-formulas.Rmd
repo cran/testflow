@@ -116,6 +116,60 @@ For the non-parametric branch of `test_groups()`, the reported effect is:
 where \(H\) is the Kruskal-Wallis statistic, \(k\) is the number of groups, and
 \(n\) is the number of complete observations.
 
+## Regression effect sizes
+
+### R squared and adjusted R squared
+
+For `test_linear_regression()`:
+
+\[
+R^2 = 1 - \frac{SS_{res}}{SS_{total}}, \qquad
+R^2_{adj} = 1 - (1-R^2)\frac{n-1}{n-p-1}
+\]
+
+where \(p\) is the number of predictors and \(n\) is the number of complete
+observations. Both are reported, with `R squared` first (used as the primary
+effect size) and `Adjusted R squared` second.
+
+### McFadden's pseudo R squared
+
+For `test_logistic_regression()`:
+
+\[
+R^2_{McFadden} = 1 - \frac{\log L_{model}}{\log L_{null}}
+\]
+
+where \(L_{model}\) is the fitted model's likelihood and \(L_{null}\) is the
+likelihood of the intercept-only model.
+
+## Survival effect sizes
+
+### Hazard ratio
+
+For `test_survival()`, the effect size is the hazard ratio from a
+companion univariate Cox model on the same grouping factor used by the
+log-rank test:
+
+\[
+HR = e^{\hat\beta}
+\]
+
+reported with its Wald confidence interval. The hazard ratio is not part
+of the log-rank test itself and is not assigned a magnitude label: unlike
+Cohen's \(d\) or \(R^2\), there is no widely agreed small/moderate/large
+convention for hazard ratios, and inventing one would overstate how
+standardized that judgment is. The estimate is always reported; only the
+magnitude label is omitted.
+
+### Concordance index
+
+For `test_cox()`, the effect size is Harrell's concordance index (C), the
+proportion of comparable subject pairs for which the model correctly
+orders predicted risk and observed survival time. Like the hazard ratio,
+it is reported without a magnitude label for the same reason: 0.5
+corresponds to no better than chance and 1.0 to perfect discrimination,
+but there is no standard small/moderate/large convention in between.
+
 ## Categorical and rank-based effect sizes
 
 ### Cramer's V
@@ -165,6 +219,42 @@ W = \frac{Q}{n(k - 1)}
 
 where \(Q\) is the Cochran Q statistic.
 
+## Diagnostic and agreement effect sizes
+
+### Accuracy
+
+For `test_diagnostic()`, the effect size is overall accuracy:
+
+\[
+Accuracy = \frac{TP+TN}{TP+FP+FN+TN}
+\]
+
+No magnitude label is assigned; accuracy is only meaningful relative to the
+no-information rate reported alongside it (the primary test result).
+
+### AUC
+
+For `test_roc()`, the effect size is the area under the ROC curve (see
+"Diagnostic and agreement effect sizes" formulas in the function
+documentation for the full derivation). The magnitude label follows Hosmer,
+Lemeshow & Sturdivant (2013, p. 177): poor if \(< 0.7\), acceptable if
+\(< 0.8\), excellent if \(< 0.9\), otherwise outstanding (applied to
+\(\max(AUC, 1-AUC)\), since an AUC below 0.5 indicates the predictor
+discriminates in the opposite direction, not that it fails to discriminate).
+
+### Cohen's kappa
+
+For `test_agreement()`, the effect size is Cohen's kappa. The magnitude
+label follows Landis & Koch (1977): poor if \(<0\), slight if \(<0.21\),
+fair if \(<0.41\), moderate if \(<0.61\), substantial if \(<0.81\),
+otherwise almost perfect.
+
+### Intraclass correlation coefficient
+
+For `test_icc()`, the effect size is ICC(2,1) (two-way random effects,
+absolute agreement). The magnitude label follows Koo & Li (2016): poor if
+\(<0.5\), moderate if \(<0.75\), good if \(<0.9\), otherwise excellent.
+
 ## Other reported workflow summaries
 
 Some workflows expose a scalar summary in the effect-size field when a standard
@@ -197,7 +287,21 @@ Magnitude labels are descriptive thresholds used consistently by the package:
 
 - Cohen's \(d\): negligible if \(|d| < 0.2\), small if \(|d| < 0.5\),
   moderate if \(|d| < 0.8\), otherwise large.
-- Eta squared and epsilon squared: negligible if the estimate is \(< 0.01\),
-  small if \(< 0.06\), moderate if \(< 0.14\), otherwise large.
+- Eta squared, epsilon squared, R squared, adjusted R squared, and
+  McFadden's pseudo R squared: negligible if the estimate is \(< 0.01\),
+  small if \(< 0.06\), moderate if \(< 0.14\), otherwise large. (McFadden's
+  pseudo R squared is not on the same scale as ordinary least squares
+  \(R^2\); values above roughly 0.2-0.4 are already considered a good fit in
+  practice, so treat the "large" label loosely for this estimate.)
 - Cramer's V, rank-biserial absolute value, and Kendall's W: negligible if
   \(< 0.1\), small if \(< 0.3\), moderate if \(< 0.5\), otherwise large.
+- Hazard ratio and concordance index: no magnitude label is assigned (see
+  "Survival effect sizes" above); the estimate itself is always reported.
+- Accuracy: no magnitude label is assigned (see "Diagnostic and agreement
+  effect sizes" above); only meaningful relative to the no-information rate.
+- AUC: poor if \(\max(AUC,1-AUC) < 0.7\), acceptable if \(<0.8\), excellent
+  if \(<0.9\), otherwise outstanding.
+- Cohen's kappa: poor if \(<0\), slight if \(<0.21\), fair if \(<0.41\),
+  moderate if \(<0.61\), substantial if \(<0.81\), otherwise almost perfect.
+- Intraclass correlation coefficient: poor if \(<0.5\), moderate if
+  \(<0.75\), good if \(<0.9\), otherwise excellent.

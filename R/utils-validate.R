@@ -25,8 +25,12 @@ drop_missing <- function(data, cols, na.rm = TRUE) {
 }
 
 assert_two_groups <- function(data, group) {
-  groups <- unique(data[[group]])
-  groups <- groups[!is.na(groups)]
+  # Factor-level order (alphabetical unless data[[group]] is already an
+  # ordered factor), matching what stats::t.test/wilcox.test's formula
+  # interface uses internally via as.factor(). Using first-appearance order
+  # here instead would make effect sizes point the opposite direction from
+  # the primary test whenever the data isn't already alphabetized by group.
+  groups <- levels(droplevels(as.factor(data[[group]])))
   if (length(groups) != 2) {
     stop("`group` must contain exactly two non-missing groups.", call. = FALSE)
   }
@@ -57,6 +61,15 @@ warn_if_nonbinary <- function(x, label) {
 
 safe_tidy_htest <- function(x, method = NULL) {
   out <- suppressMessages(broom::tidy(x))
+  # broom::tidy()/glance() sometimes leave a stray name attribute on numeric
+  # columns (e.g. "number of successes", "value", "numdf"), inherited from
+  # the underlying htest object's own named vectors (binom.test$statistic,
+  # summary.lm()$fstatistic, ...). Strip it so equality checks against
+  # independently computed reference values aren't tripped up by a names
+  # mismatch on an otherwise-identical numeric value.
+  for (col in c("statistic", "parameter", "p.value", "conf.low", "conf.high", "estimate")) {
+    if (col %in% names(out)) out[[col]] <- unname(out[[col]])
+  }
   out <- standardize_result_columns(out)
   if (!is.null(method)) {
     out$method <- method

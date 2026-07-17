@@ -15,11 +15,11 @@
 #' printing a formatted workflow summary to the console.
 #' @export
 print.testflow <- function(x, ...) {
+  meta <- workflow_meta(x)
   tf_with_cli_colors({
-    tf_title("Statistical test workflow")
-    tf_field("Outcome", x$outcome)
-    tf_field("Group", x$group)
-    tf_field("Design", x$design)
+    tf_title(meta$title)
+    tf_field(meta$outcome_label, x$outcome)
+    tf_field(meta$group_label, x$group)
     tf_blank()
 
     if (!is.null(x$assumptions)) {
@@ -39,19 +39,23 @@ print.testflow <- function(x, ...) {
     tf_blank()
 
     if (!is.null(x$effect_size) && nrow(x$effect_size) > 0) {
-      if (is.na(x$effect_size$estimate[1]) || is.na(x$effect_size$magnitude[1])) {
-        tf_section("Effect size")
-        tf_bullet("Effect size not reported.")
-        tf_blank()
-      } else {
       tf_section("Effect size")
-      tf_line(paste0(
-        tf_label(x$effect_size$name[1]), " ",
-        format_stat(x$effect_size$estimate[1]), ", ",
-        tf_value(x$effect_size$magnitude[1])
-      ))
-      tf_blank()
+      if (is.na(x$effect_size$estimate[1])) {
+        tf_bullet("Effect size not reported.")
+      } else {
+        tf_line(paste0(
+          tf_label(x$effect_size$name[1]), " ",
+          format_stat(x$effect_size$estimate[1]),
+          if (!is.na(x$effect_size$magnitude[1])) paste0(", ", tf_value(x$effect_size$magnitude[1])) else ""
+        ))
       }
+      tf_blank()
+    }
+
+    if (!is.null(meta$table_data) && nrow(meta$table_data) > 0) {
+      tf_section(meta$table_label)
+      tf_table(meta$table_data)
+      tf_blank()
     }
 
     tf_section("Report")
@@ -146,12 +150,12 @@ summary.testflow <- function(object, ...) {
 
 #' @export
 print.summary.testflow <- function(x, ...) {
+  meta <- workflow_meta(x)
   tf_with_cli_colors({
-    tf_title("testflow summary")
+    tf_title(paste0(meta$title, " (summary)"))
     print_summary_field("Workflow", x$workflow)
-    print_summary_field("Design", x$design)
-    print_summary_field("Outcome", x$outcome)
-    print_summary_field("Group", x$group)
+    print_summary_field(meta$outcome_label, x$outcome)
+    print_summary_field(meta$group_label, x$group)
     print_summary_field("Recommended test", x$recommended$test %||% x$recommended)
 
     h0 <- x$primary_test$null_hypothesis %||% NA_character_
@@ -177,6 +181,12 @@ print.summary.testflow <- function(x, ...) {
     }
 
     print_summary_field("Decision", x$decision)
+
+    if (!is.null(meta$table_data) && nrow(meta$table_data) > 0) {
+      tf_blank()
+      tf_section(meta$table_label)
+      tf_table(meta$table_data)
+    }
 
     if (!is.null(x$report) && !is.na(x$report)) {
       tf_blank()
@@ -241,6 +251,36 @@ tf_blank <- function() {
 
 tf_bullet <- function(text) {
   tf_line("* ", text)
+}
+
+# Prints a small per-term/per-metric results table (regression
+# coefficients, hazard ratios, the diagnostic/ROC/ICC/agreement tables,
+# post-hoc comparisons, ...) to the console. Numeric columns are rounded
+# with the same format_stat() 2-decimal convention used everywhere else in
+# printed output; row names are dropped since none of these tables use them
+# meaningfully. Uses base print.data.frame() rather than a new formatting
+# dependency.
+tf_table <- function(df) {
+  df <- as.data.frame(df)
+  p_cols <- grepl("^p(\\.value|\\.adj|value)?$", names(df))
+  for (i in seq_along(df)) {
+    if (is.integer(df[[i]])) {
+      df[[i]] <- format(df[[i]], big.mark = ",", scientific = FALSE)
+    } else if (is.numeric(df[[i]])) {
+      df[[i]] <- if (p_cols[i]) format_p(df[[i]]) else format_stat(df[[i]])
+    }
+  }
+  # Base data.frame printing wraps onto a second block of rows once the
+  # formatted width exceeds getOption("width") (80 by default), which is
+  # easy to trigger with a text column (e.g. long method/term labels)
+  # alongside several numeric columns - and once it wraps, which
+  # statistic/p-value belongs to which row is no longer visually obvious.
+  # Widen the print width for just this call rather than truncating labels.
+  col_widths <- mapply(function(col, nm) max(nchar(as.character(col)), nchar(nm), na.rm = TRUE), df, names(df))
+  needed_width <- sum(col_widths) + 2 * ncol(df)
+  old_width <- options(width = min(10000, max(getOption("width"), needed_width)))
+  on.exit(options(old_width), add = TRUE)
+  print(df, row.names = FALSE)
 }
 
 tf_field <- function(label, value) {

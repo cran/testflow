@@ -1,12 +1,12 @@
 testflow
 ================
 
-![Version 0.8.2](https://img.shields.io/badge/version-0.8.2-blue.svg)
+![Version 0.9.0](https://img.shields.io/badge/version-0.9.0-blue.svg)
 [![License:
 MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 ![R \>= 4.1.0](https://img.shields.io/badge/R-%3E%3D%204.1.0-blue.svg)
 
-Current development release: `0.8.2`. First public release: `0.7.0`.
+Current development release: `0.9.0`. First public release: `0.7.0`.
 
 `testflow` helps choose, run, and report common statistical tests from
 the study design. The package returns a consistent object with
@@ -50,11 +50,10 @@ cardio <- make_cardio_data()
 
 res <- test_two_groups(sbp_3m ~ sex, data = cardio, plot = TRUE)
 res
-#> Statistical test workflow
+#> Two Independent Groups
 #> 
 #> Outcome: sbp_3m
 #> Group: sex
-#> Design: two independent groups
 #> 
 #> Assumptions
 #> * Independence of observations: assumed: Assumed from study design.
@@ -116,10 +115,9 @@ result, and plot.
 paired <- test_paired(sbp_3m ~ sbp_baseline, data = cardio, plot = TRUE)
 
 paired
-#> Statistical test workflow
+#> Paired Measurements
 #> 
 #> Outcome: sbp_3m - sbp_baseline
-#> Design: paired measurements
 #> 
 #> Assumptions
 #> * Independence of observations: assumed: Paired observations from the same subjects are assumed by design.
@@ -254,6 +252,85 @@ sumtab(~ age + sex + sbp_3m | treatment, cardio, p_value = TRUE)
 #> # ℹ 3 more variables: `medication (n = 54)` <chr>, p.value <chr>, test <chr>
 ```
 
+## Sample Size Planning
+
+`testflow` now includes planning functions for common sample-size
+problems. The API is organized by endpoint family, design, and
+objective:
+
+``` r
+sample_size(
+  endpoint = "continuous",
+  design = "parallel",
+  objective = "superiority",
+  delta = 5,
+  sd = 10,
+  alpha = 0.05,
+  power = 0.90
+)
+```
+
+Current helpers:
+
+``` r
+sample_size_continuous()
+sample_size_binary()
+sample_size_survival()
+sample_size_ordinal()
+sample_size_bioequivalence()
+sample_size_precision()
+sample_size_adjust_dropout()
+sample_size_cluster_adjust()
+```
+
+Supported planning settings:
+
+| Endpoint       | Supported design(s)                        | Supported objective(s)                    | Formula family                                                                         |
+|----------------|--------------------------------------------|-------------------------------------------|----------------------------------------------------------------------------------------|
+| Continuous     | parallel, paired, repeated(2+ time points) | superiority, non-inferiority, equivalence | normal-approximation formulas for mean difference and repeated-measures approximations |
+| Binary         | parallel, paired, repeated(2 time points)  | superiority, non-inferiority, equivalence | risk-difference planning and discordant-pair planning                                  |
+| Survival       | parallel                                   | superiority, non-inferiority, equivalence | event-based proportional hazards planning, optional uniform-accrual adjustment         |
+| Ordinal        | parallel                                   | superiority                               | Noether approximation                                                                  |
+| Bioequivalence | crossover, parallel                        | equivalence (TOST)                        | iterative TOST or normal approximation, log scale                                      |
+| Precision      | one-sample, two-sample, log-OR             | CI half-width (no power/objective)        | continuous and binary CI-width formulas                                                |
+
+Example:
+
+``` r
+paired_ss <- sample_size_continuous(
+  design = "paired",
+  objective = "superiority",
+  delta = 5,
+  sd_diff = 10,
+  alpha = 0.05,
+  power = 0.90
+)
+
+paired_ss
+plot(paired_ss)
+plot(paired_ss, type = "summary")
+
+repeated_ss <- sample_size_continuous(
+  design = "repeated",
+  n_time = 4,
+  correlation = 0.5,
+  objective = "superiority",
+  delta = 5,
+  sd_diff = 10,
+  alpha = 0.05,
+  power = 0.90
+)
+
+repeated_ss
+plot(repeated_ss)
+plot(repeated_ss, type = "curve")
+```
+
+The formulas and reporting language are based on:
+
+Julious, S. A. (2010). *Sample Sizes for Clinical Trials*. Chapman &
+Hall/CRC.
+
 ## Common Workflows
 
 Use formulas when there is an outcome and a grouping, predictor, or
@@ -281,23 +358,31 @@ sumtab(~ age + sex + sbp_3m | treatment, cardio, p_value = TRUE)
 
 ## What Is Implemented
 
-| Study design                      | Main function                             | Tests considered                                                                                              |
-|-----------------------------------|-------------------------------------------|---------------------------------------------------------------------------------------------------------------|
-| Summary table                     | `sumtab()`                                | Student t-test, Welch t-test, Wilcoxon rank-sum, ANOVA, Welch ANOVA, Kruskal-Wallis, chi-square, Fisher exact |
-| One numeric sample                | `test_one_sample()`                       | one-sample t-test, Wilcoxon signed-rank, sign test                                                            |
-| Two independent groups            | `test_two_groups()`                       | Student t-test, Welch t-test, Wilcoxon rank-sum                                                               |
-| Paired numeric measurements       | `test_paired()`                           | paired t-test, Wilcoxon signed-rank, sign test                                                                |
-| More than two groups              | `test_groups()`                           | one-way ANOVA, Welch ANOVA, Kruskal-Wallis, post hoc comparisons                                              |
-| Factorial numeric design          | `test_factorial()`                        | factorial ANOVA with main effects and interactions                                                            |
-| Repeated numeric measurements     | `test_repeated()`, `test_repeated_long()` | repeated-measures ANOVA, Friedman test, paired post hoc tests                                                 |
-| Two categorical variables         | `test_categorical()`                      | chi-square independence test, Fisher exact test                                                               |
-| Paired categorical measurements   | `test_paired_categorical()`               | McNemar test                                                                                                  |
-| Repeated categorical measurements | `test_repeated_categorical()`             | Cochran Q test, pairwise McNemar tests                                                                        |
-| One proportion                    | `test_proportion()`                       | exact binomial test, one-sample proportion test                                                               |
-| Multinomial categories            | `test_multinomial()`                      | chi-square goodness-of-fit, pairwise binomial checks                                                          |
-| Two numeric variables             | `test_correlation()`                      | Pearson, Spearman, Kendall                                                                                    |
-| Correlation matrix                | `test_correlation_matrix()`               | pairwise Pearson, Spearman, or Kendall correlations                                                           |
-| Outlier screening                 | `test_outliers()`                         | IQR rule, Mahalanobis distance                                                                                |
+| Study design                                | Main function                             | Tests considered                                                                                              |
+|---------------------------------------------|-------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| Summary table                               | `sumtab()`                                | Student t-test, Welch t-test, Wilcoxon rank-sum, ANOVA, Welch ANOVA, Kruskal-Wallis, chi-square, Fisher exact |
+| One numeric sample                          | `test_one_sample()`                       | one-sample t-test, Wilcoxon signed-rank, sign test                                                            |
+| Two independent groups                      | `test_two_groups()`                       | Student t-test, Welch t-test, Wilcoxon rank-sum                                                               |
+| Paired numeric measurements                 | `test_paired()`                           | paired t-test, Wilcoxon signed-rank, sign test                                                                |
+| More than two groups                        | `test_groups()`                           | one-way ANOVA, Welch ANOVA, Kruskal-Wallis, post hoc comparisons                                              |
+| Factorial numeric design                    | `test_factorial()`                        | factorial ANOVA with main effects and interactions                                                            |
+| Repeated numeric measurements               | `test_repeated()`, `test_repeated_long()` | repeated-measures ANOVA, Friedman test, paired post hoc tests                                                 |
+| Two categorical variables                   | `test_categorical()`                      | chi-square independence test, Fisher exact test                                                               |
+| Paired categorical measurements             | `test_paired_categorical()`               | McNemar test                                                                                                  |
+| Repeated categorical measurements           | `test_repeated_categorical()`             | Cochran Q test, pairwise McNemar tests                                                                        |
+| One proportion                              | `test_proportion()`                       | exact binomial test, one-sample proportion test                                                               |
+| Multinomial categories                      | `test_multinomial()`                      | chi-square goodness-of-fit, pairwise binomial checks                                                          |
+| Two numeric variables                       | `test_correlation()`                      | Pearson, Spearman, Kendall                                                                                    |
+| Correlation matrix                          | `test_correlation_matrix()`               | pairwise Pearson, Spearman, or Kendall correlations                                                           |
+| Outlier screening                           | `test_outliers()`                         | IQR rule, Mahalanobis distance                                                                                |
+| Continuous outcome, multiple predictors     | `test_linear_regression()`                | ordinary least squares, overall F-test                                                                        |
+| Binary outcome, multiple predictors         | `test_logistic_regression()`              | logistic regression, likelihood-ratio test                                                                    |
+| Time-to-event outcome, two groups           | `test_survival()`                         | Kaplan-Meier, log-rank test                                                                                   |
+| Time-to-event outcome, multiple predictors  | `test_cox()`                              | Cox proportional hazards regression, likelihood-ratio test                                                    |
+| Diagnostic test vs. gold standard           | `test_diagnostic()`                       | sensitivity, specificity, predictive values, likelihood ratios                                                |
+| Continuous biomarker vs. binary outcome     | `test_roc()`                              | ROC curve, AUC, Youden's J                                                                                    |
+| Two raters, categorical                     | `test_agreement()`                        | Cohen's kappa                                                                                                 |
+| Multiple raters or measurements, continuous | `test_icc()`                              | intraclass correlation coefficient                                                                            |
 
 Effect-size formulas are documented in
 `vignettes/effect-size-formulas.Rmd`.
