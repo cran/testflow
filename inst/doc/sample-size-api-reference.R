@@ -211,7 +211,10 @@ sample_size_bioequivalence(
 #   endpoint = c("continuous", "binary"),
 #   design = c("one_sample", "two_sample", "odds_ratio"),
 #   width, sd = NULL, p = NULL, p1 = NULL, p2 = NULL,
-#   alpha = 0.05, allocation = 1, dropout = 0, conservative = FALSE
+#   alpha = 0.05, allocation = 1, dropout = 0, conservative = FALSE,
+#   method = c("wald", "wilson", "exact"),
+#   criterion = c("expected", "worst_case"),
+#   min_expected_events = 5, max_n = 1e7
 # )
 
 ## -----------------------------------------------------------------------------
@@ -219,8 +222,24 @@ sample_size_precision(endpoint = "continuous", design = "one_sample", width = 2,
 sample_size_precision(endpoint = "continuous", design = "two_sample", width = 2, sd = 10, allocation = 1.5)
 sample_size_precision(endpoint = "binary", design = "one_sample", width = 0.05, p = 0.3)
 sample_size_precision(endpoint = "binary", design = "one_sample", width = 0.05, conservative = TRUE)
-sample_size_precision(endpoint = "binary", design = "two_sample", width = 0.08, p1 = 0.4, p2 = 0.3)
+sample_size_precision(endpoint = "binary", design = "two_sample", width = 0.08, p1 = 0.4, p2 = 0.3, allocation = 2)
 sample_size_precision(endpoint = "binary", design = "odds_ratio", width = 0.3, p1 = 0.4, p2 = 0.3, allocation = 2)
+
+## -----------------------------------------------------------------------------
+# Wald (backward-compatible default)
+sample_size_precision(endpoint = "binary", design = "one_sample", width = 0.02, p = 0.01)
+
+# Wilson score, iterative search - generally a smaller, better-calibrated n
+# for rare p than Wald
+sample_size_precision(endpoint = "binary", design = "one_sample", width = 0.02, p = 0.01, method = "wilson")
+
+# Exact Clopper-Pearson, requiring the precision target to hold over a
+# prevalence-local band of event counts rather than just the anticipated one
+x <- sample_size_precision(
+  endpoint = "binary", design = "one_sample", width = 0.005,
+  p = 0.001, method = "exact", criterion = "worst_case"
+)
+x$diagnostics
 
 ## ----eval = FALSE-------------------------------------------------------------
 # sample_size_cluster_adjust(n_ind, m, rho, cv_m = NULL)

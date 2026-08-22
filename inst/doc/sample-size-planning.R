@@ -162,6 +162,38 @@ sample_size_precision(
 )
 
 ## -----------------------------------------------------------------------------
+# Common prevalence: Wald is adequate and remains the default
+sample_size_precision(endpoint = "binary", design = "one_sample", width = 0.05, p = 0.30)
+
+# Rare prevalence: Wilson score confidence interval
+sample_size_precision(endpoint = "binary", design = "one_sample", width = 0.02, p = 0.01, method = "wilson")
+
+# Rare prevalence: exact Clopper-Pearson, with the precision requirement
+# extended over a prevalence-local band of event counts (criterion =
+# "worst_case") rather than just the single anticipated count
+sample_size_precision(
+  endpoint = "binary", design = "one_sample", width = 0.005,
+  p = 0.001, method = "exact", criterion = "worst_case"
+)
+
+## -----------------------------------------------------------------------------
+x <- sample_size_precision(
+  endpoint = "binary", design = "one_sample", width = 0.02,
+  p = 0.05, method = "wilson", dropout = 0.10
+)
+x$diagnostics$complete_case_n       # n required by the precision criterion alone
+x$diagnostics$adjusted_n            # complete_case_n inflated for dropout
+x$diagnostics$expected_events       # anticipated events at adjusted_n
+x$diagnostics$probability_zero_events
+x$diagnostics$achieved_maximum_half_width
+
+## -----------------------------------------------------------------------------
+sample_size_precision(
+  endpoint = "binary", design = "two_sample", width = 0.08,
+  p1 = 0.4, p2 = 0.3, allocation = 2
+)
+
+## -----------------------------------------------------------------------------
 parallel_ss <- sample_size_continuous(
   design = "parallel", objective = "superiority",
   delta = 5, sd = 10, alpha = 0.05, power = 0.90
