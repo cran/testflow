@@ -156,6 +156,17 @@ capture_pair <- function(outcome, group, rhs_label = "group") {
   )
 }
 
+# Returns the formula object when `expr` is an unevaluated symbol or call
+# (e.g. a formula stored in a variable, or as.formula(...)) that evaluates to
+# a formula in the caller's environment; otherwise returns `expr` unchanged.
+tf_formula_arg <- function(expr, env) {
+  if (is.symbol(expr) || (is.call(expr) && !identical(expr[[1]], as.name("~")))) {
+    val <- tryCatch(eval(expr, env), error = function(e) NULL)
+    if (inherits(val, "formula")) return(val)
+  }
+  expr
+}
+
 resolve_formula_pair <- function(first_expr, second_expr, third_expr, third_missing, rhs_label = "group") {
   if (inherits(first_expr, "formula") || (is.call(first_expr) && identical(first_expr[[1]], as.name("~")))) {
     parsed <- formula_lhs_rhs(first_expr, rhs_n = 1)
@@ -172,6 +183,17 @@ resolve_formula_pair <- function(first_expr, second_expr, third_expr, third_miss
     outcome = rlang::as_name(second_expr),
     group = rlang::as_name(third_expr)
   )
+}
+
+# Backtick-quotes column names before they're pasted into a formula string,
+# so names with spaces/hyphens (non-syntactic names) don't break
+# stats::as.formula()'s str2lang() parse. Backticks around already-syntactic
+# names are harmless.
+tf_backtick <- function(x) paste0("`", x, "`")
+
+# Builds `outcome ~ group`, backtick-quoting both sides.
+tf_formula <- function(outcome, group) {
+  stats::as.formula(paste(tf_backtick(outcome), "~", tf_backtick(group)))
 }
 
 resolve_data_first_or_formula <- function(first_value, second_value) {

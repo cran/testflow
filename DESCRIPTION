@@ -1,6 +1,6 @@
 Package: testflow
 Title: A Workflow for Statistical Testing and Interpretation
-Version: 1.0.0
+Version: 1.0.5
 Authors@R: c(
     person(
       given = "Imad",
@@ -29,13 +29,13 @@ License: MIT + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
 RoxygenNote: 7.3.3
-Imports: stats, cli, rlang, dplyr, tidyr, tidyselect, tibble, purrr,
+Imports: stats, cli, rlang, basetable (>= 1.4.1), tidyselect, tibble,
         broom, ggplot2, survival, car
 Suggests: testthat (>= 3.0.0), knitr, rmarkdown, effectsize, patchwork,
         PowerTOST, irr
 Config/testthat/edition: 3
 VignetteBuilder: knitr
 NeedsCompilation: no
-Packaged: 2026-08-21 09:23:13 UTC; imad-el-badisy
+Packaged: 2026-11-02 23:23:34 UTC; imad-el-badisy
 Repository: CRAN
-Date/Publication: 2026-08-22 00:50:02 UTC
+Date/Publication: 2026-11-03 00:10:02 UTC

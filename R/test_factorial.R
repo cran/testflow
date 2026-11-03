@@ -24,21 +24,21 @@
 #' Sciences} (2nd ed.). Lawrence Erlbaum.
 #' @export
 test_factorial <- function(formula, data, factors = NULL, alpha = 0.05, type = 2, plot = TRUE, na.rm = TRUE) {
-  first_expr <- substitute(formula)
-  second_expr <- substitute(data)
+  first_expr <- tf_formula_arg(substitute(formula), parent.frame())
+  second_expr <- tf_formula_arg(substitute(data), parent.frame())
   data_obj <- resolve_data_first_or_formula(formula, data)
   if (inherits(first_expr, "formula") || (is.call(first_expr) && identical(first_expr[[1]], as.name("~")))) {
     outcome_nm <- all.vars(first_expr[[2]])[1]
     factor_nms <- all.vars(first_expr[[3]])
-    formula_obj <- stats::as.formula(deparse(first_expr))
+    formula_obj <- stats::as.formula(paste(deparse(first_expr), collapse = " "))
   } else if (inherits(second_expr, "formula") || (is.call(second_expr) && identical(second_expr[[1]], as.name("~")))) {
     outcome_nm <- all.vars(second_expr[[2]])[1]
     factor_nms <- all.vars(second_expr[[3]])
-    formula_obj <- stats::as.formula(deparse(second_expr))
+    formula_obj <- stats::as.formula(paste(deparse(second_expr), collapse = " "))
   } else {
     outcome_nm <- rlang::as_name(second_expr)
     factor_nms <- tidyselect_names(data_obj, {{ factors }})
-    formula_obj <- stats::as.formula(paste(outcome_nm, "~", paste(factor_nms, collapse = " * ")))
+    formula_obj <- stats::as.formula(paste(tf_backtick(outcome_nm), "~", paste(tf_backtick(factor_nms), collapse = " * ")))
   }
   warn_if_two_groups_for_factorial(factor_nms)
   stopifnot(type %in% c(1, 2, 3))
@@ -63,15 +63,7 @@ test_factorial <- function(formula, data, factors = NULL, alpha = 0.05, type = 2
   tab <- broom::tidy(ss_tab)
   tab <- tab[tab$term != "(Intercept)", , drop = FALSE]
   residual_df <- tibble::tibble(.resid = stats::residuals(fit))
-  residual_normality_test <- stats::shapiro.test(residual_df$.resid)
-  normality <- assumption_check(
-    "Normality of residuals",
-    ifelse(residual_normality_test$p.value >= alpha, "acceptable", "not acceptable"),
-    ifelse(residual_normality_test$p.value >= alpha, "Residuals appear approximately normal.", "Residuals deviate from normality."),
-    method = "Shapiro-Wilk",
-    statistic = unname(residual_normality_test$statistic),
-    p_value = residual_normality_test$p.value
-  )
+  normality <- .residual_normality(residual_df$.resid, alpha, "Residuals appear approximately normal.", "Residuals deviate from normality.")
   levene_test <- check_variance_homogeneity(df, outcome_nm, factor_nms[1], alpha)
   levene <- assumption_check(
     "Variance homogeneity",
@@ -85,7 +77,13 @@ test_factorial <- function(formula, data, factors = NULL, alpha = 0.05, type = 2
   type_label <- c(`1` = "Type I (sequential)", `2` = "Type II", `3` = "Type III")[[as.character(type)]]
   balanced <- assumption_check("Balanced design", "not required", ifelse(length(unique(table(df[factor_nms]))) > 1, paste0("Cell sizes are unbalanced; ", type_label, " sums of squares are used so the terms are not order-dependent.", if (identical(type, 1)) " Type I sums of squares depend on the order factors are listed in the formula for unbalanced designs; consider `type = 2` or `type = 3`." else ""), "Cell sizes are balanced; Type I, II, and III sums of squares agree."))
   effect <- eta_squared_aov(fit, tab = ss_tab)
-  primary <- tab |> dplyr::filter(.data$term != "Residuals") |> dplyr::slice(1) |> dplyr::transmute(method = paste0("Factorial ANOVA (", type_label, ")"), statistic = .data$statistic, parameter = .data$df, p.value = .data$p.value)
+  keep_row <- tab[!is.na(tab$term) & tab$term != "Residuals", , drop = FALSE][1, , drop = FALSE]
+  primary <- tibble::tibble(
+    method = paste0("Factorial ANOVA (", type_label, ")"),
+    statistic = keep_row$statistic,
+    parameter = keep_row$df,
+    p.value = keep_row$p.value
+  )
   plt <- if (plot && length(factor_nms) >= 2) {
     ggplot2::ggplot(df, ggplot2::aes(x = .data[[factor_nms[1]]], y = .data[[outcome_nm]], color = .data[[factor_nms[2]]], group = .data[[factor_nms[2]]])) +
       ggplot2::stat_summary(fun = mean, geom = "line") +

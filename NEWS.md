@@ -1,3 +1,103 @@
+# testflow 1.0.5
+
+* `sample_size_precision()` (binary, one sample, `method = "wilson"` or
+  `"exact"`): the returned n is now stable. With integer event counts the
+  achieved precision is not monotone in n: it could meet the target at the
+  returned n and miss it again a few participants later. The search now
+  returns the smallest n from which the target holds for every larger n.
+* With `method = "wilson"` and `criterion = "expected"`, the interval is now
+  evaluated at the anticipated proportion p itself rather than at the rounded
+  count `round(n * p)`. The result is monotone in n and can be checked by
+  hand with the Wilson formula. Returned n can change slightly (usually
+  upward) compared with 1.0.4.
+* The reported `achieved_maximum_half_width` now uses exactly the same rule
+  as the search.
+
+# testflow 1.0.4
+
+* `test_groups()` and other workflows no longer fail with "Column `median` has
+  conflicting types" when an integer outcome has groups of odd and even size
+  (`median()` returns an integer for one and a double for the other).
+  Numeric descriptives are now always doubles, and internal row-binding
+  widens integer/double and all-missing columns before binding; other type
+  mismatches still raise an error.
+* `test_linear_regression()`, `test_logistic_regression()` and
+  `test_factorial()` no longer fail for n > 5000: residual normality is
+  reported as "not checked" (Shapiro-Wilk is limited to 3 to 5000
+  observations), as already done in `test_groups()`.
+* `test_categorical()` no longer fails on large tables where Fisher's exact
+  test runs out of workspace: it falls back to a Monte Carlo p-value
+  (B = 10000), labelled as such.
+
+# testflow 1.0.3
+
+* `test_two_groups()`, `test_groups()`, `test_correlation()`,
+  `test_categorical()`, `test_paired()`, `test_factorial()` and `sumtab()`
+  now accept a formula stored in a variable or built with `as.formula()`,
+  e.g. `f <- y ~ g; test_two_groups(f, df)`. Previously only a formula
+  written inline was recognised.
+* `test_linear_regression()` and `test_logistic_regression()` now accept
+  factor and character predictors. Descriptives cover the numeric variables
+  only, and multicollinearity uses the generalized VIF (GVIF^(1/(2*Df))
+  squared) when a term has more than one degree of freedom. A single factor
+  predictor no longer triggers a VIF error.
+* Long formulas in the regression, survival and factorial workflows are no
+  longer split by `deparse()`.
+
+# testflow 1.0.2
+
+* Dropped the `dplyr`, `tidyr`, and `purrr` dependencies entirely, in favor
+  of `basetable` and base R:
+  - Row-binding (`bind_rows()`) uses `basetable::rbindfill()`; grouped
+    counts/means use `basetable::count()`/`aggregate()`.
+  - `dplyr::all_of()`/`any_of()`/`everything()` (tidyselect re-exports) now
+    go through `tidyselect` directly.
+  - `case_when()`-style magnitude classification (`magnitude_cohens_d()`,
+    `magnitude_eta2()`, `magnitude_cramers_v()`, `magnitude_auc()`,
+    `magnitude_kappa()`, `magnitude_icc()`) uses `cut()`.
+  - `purrr::map_dfr()`/`imap_dfr()` are replaced by new internal
+    `.map_dfr()`/`.imap_dfr()` helpers built on `basetable::map()`/
+    `traverse()`/`rbindfill()`; other purrr verbs (`walk`, `pwalk`, `keep`,
+    `map_lgl`, `compact`) use base R or `basetable::compact()`/`map()`
+    directly.
+  - `tidyr::pivot_longer()`'s simple "melt these columns, keep the rest as
+    id columns" pattern is replaced by a new internal
+    `.pivot_longer_simple()`; the one `pivot_wider()` call uses
+    `stats::reshape()` (converting to a plain data frame first --
+    `stats::reshape()` mishandles tibble input).
+  - `descriptives_numeric()`'s grouped branch (previously
+    `group_by()`/`summarise(across(...))`/`pivot_longer`/`separate`/
+    `pivot_wider`) is now a per-group loop reusing the ungrouped
+    computation, matching `dplyr::group_by()`'s NA-is-its-own-group
+    semantics.
+  - `test_outliers()`'s grouped IQR screening (previously
+    `group_by()`/`group_modify()`) is now a per-group loop; its
+    `left_join()`/per-group `row_number()` use `merge()`/`stats::ave()`.
+  All 30+ affected functions cross-checked against their previous dplyr/
+  tidyr/purrr implementations on the existing test suite (all pass) plus
+  targeted boundary-value comparisons for the `cut()`-based magnitude
+  functions. Requires `basetable (>= 1.4.1)` (`compact()`).
+
+# testflow 1.0.1
+
+## Bug fixes
+
+- `sumtab()`, `test_groups()`, `test_two_groups()`, `test_factorial()`,
+  `posthoc_groups()`, and the repeated-measures ANOVA helper crashed with
+  `str2lang(): unexpected symbol` on column names containing spaces or
+  hyphens (e.g. `` `Healthy-lifestyle counselling` ``), because formulas
+  were built by pasting raw names into a string. Names are now always
+  backtick-quoted before being parsed.
+- `sumtab()` on a categorical column with many levels (e.g. ~40 unique
+  values against a small group) crashed with `integer overflow in exact
+  computation` inside `fisher.test()`. Now falls back to the chi-square
+  test of independence with a warning naming the variable, instead of
+  erroring.
+- `test_paired()`'s Wilcoxon branch never reported a location-shift
+  estimate or confidence interval (Hodges-Lehmann pseudomedian), leaving
+  `estimate`/`conf.low`/`conf.high` `NA` and inconsistent with the t-test
+  branch. `wilcox.test()` is now called with `conf.int = TRUE`.
+
 # testflow 1.0.0
 
 ## Bug fixes

@@ -22,7 +22,7 @@ test_two_groups <- function(
   na.rm = TRUE
 ) {
   alternative <- match.arg(alternative)
-  vars <- resolve_formula_pair(substitute(formula), substitute(data), substitute(group), missing(group))
+  vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()), tf_formula_arg(substitute(data), parent.frame()), substitute(group), missing(group))
   outcome_nm <- vars$outcome
   group_nm <- vars$group
   data_obj <- resolve_data_first_or_formula(formula, data)
@@ -36,7 +36,7 @@ test_two_groups <- function(
   outliers <- check_outliers(df[[outcome_nm]])
   independence <- check_independence_note()
   recommendation <- recommend_two_groups(normality, levene)
-  formula <- stats::as.formula(paste(outcome_nm, "~", group_nm))
+  formula <- tf_formula(outcome_nm, group_nm)
 
   student <- stats::t.test(formula, data = df, var.equal = TRUE, alternative = alternative)
   welch <- stats::t.test(formula, data = df, var.equal = FALSE, alternative = alternative)

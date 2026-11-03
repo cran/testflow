@@ -28,14 +28,21 @@ check_normality <- function(data, vars, group = NULL, alpha = 0.05) {
 
   vars <- as.character(vars)
   if (is.null(group)) {
-    purrr::map_dfr(vars, function(v) {
-      dplyr::mutate(run_one(data[[v]]), name = paste0("Normality: ", v), variable = v)
+    .map_dfr(vars, function(v) {
+      res <- run_one(data[[v]])
+      res$name <- paste0("Normality: ", v)
+      res$variable <- v
+      res
     })
   } else {
-    purrr::map_dfr(vars, function(v) {
+    .map_dfr(vars, function(v) {
       split(data[[v]], data[[group]]) |>
-        purrr::imap_dfr(function(x, g) {
-          dplyr::mutate(run_one(x), name = paste0("Normality: ", v, " (", g, ")"), variable = v, group = g)
+        .imap_dfr(function(x, g) {
+          res <- run_one(x)
+          res$name <- paste0("Normality: ", v, " (", g, ")")
+          res$variable <- v
+          res$group <- g
+          res
         })
     })
   }
@@ -172,7 +179,7 @@ check_sphericity <- function(wide_matrix, alpha = 0.05) {
 #' Check homogeneity of variance
 #' @noRd
 check_variance_homogeneity <- function(data, outcome, group, alpha = 0.05) {
-  formula <- stats::as.formula(paste(outcome, "~", group))
+  formula <- tf_formula(outcome, group)
   lt <- car::leveneTest(formula, data = data)
   p <- lt[["Pr(>F)"]][1]
   stat <- lt[["F value"]][1]
@@ -191,7 +198,7 @@ check_variance_homogeneity <- function(data, outcome, group, alpha = 0.05) {
 #' Check variance for two groups
 #' @noRd
 check_variance_two_groups <- function(data, outcome, group, alpha = 0.05) {
-  formula <- stats::as.formula(paste(outcome, "~", group))
+  formula <- tf_formula(outcome, group)
   test <- stats::var.test(formula, data = data)
   tibble::tibble(
     name = "Variance ratio check",
@@ -209,7 +216,7 @@ check_variance_two_groups <- function(data, outcome, group, alpha = 0.05) {
 #' Check Bartlett homogeneity
 #' @noRd
 check_bartlett <- function(data, outcome, group, alpha = 0.05) {
-  test <- stats::bartlett.test(stats::as.formula(paste(outcome, "~", group)), data = data)
+  test <- stats::bartlett.test(tf_formula(outcome, group), data = data)
   tibble::tibble(
     name = "Bartlett test",
     method = "Bartlett test",
@@ -238,7 +245,7 @@ assumption_check <- function(name, status, message, method = NA_character_, stat
 #' Combine assumption checks
 #' @noRd
 assumption_checks <- function(...) {
-  dplyr::bind_rows(...)
+  .rbind_rows(...)
 }
 
 #' Format assumption checks
@@ -251,7 +258,7 @@ format_assumptions <- function(assumptions) {
     return(tibble::as_tibble(assumptions))
   }
   if (is.list(assumptions)) {
-    out <- purrr::imap_dfr(assumptions, function(x, nm) {
+    out <- .imap_dfr(assumptions, function(x, nm) {
       if (is.data.frame(x)) {
         x$name <- x$name %||% nm
         return(x)
